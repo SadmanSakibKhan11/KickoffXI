@@ -120,10 +120,13 @@ Open [http://localhost:5000](http://localhost:5000) in your browser.
 
 ## 🧪 Running Tests
 
-The test suite runs completely offline with in-memory fakes and mocked network boundaries:
+The offline suite uses in-memory stores and mocked network services. The Firestore integration tests opt in through `FIRESTORE_EMULATOR_HOST`.
+
 ```bash
-python -m pytest -v
+python -m pytest -q
 ```
+
+See the [Task 5 test evidence](docs/firestore_data_model.md#6-task-5-test-evidence) for the emulator setup, tested commit, results, and coverage.
 
 ---
 
