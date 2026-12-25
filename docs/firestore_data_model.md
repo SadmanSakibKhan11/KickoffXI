@@ -202,7 +202,22 @@ Because queries are strictly targeted:
 
 ## 6. Task 5 Test Evidence
 
-Both runs used `main` at commit `1fe881cca8bb1a097cfa9cdba29bdf6e506cddd2` with a clean working tree before these documentation changes.
+### Task 3 checkout verification
+
+The checkout started clean on `main` at `51d33403439fd78bb8b5383886c0140e2222970f`. These runs used that commit plus the local, uncommitted Task 3 application, snapshots, and tests.
+
+| Run | Exact PowerShell command | Passed | Failed | Skipped | Elapsed |
+|---|---|---:|---:|---:|---:|
+| Offline | `python -m pytest -q` | 108 | 0 | 7 | 5.26 s |
+| Firestore emulator enabled | `$env:FIRESTORE_EMULATOR_HOST='127.0.0.1:8087'; python -m pytest -q` | 115 | 0 | 0 | 10.20 s |
+
+The emulator used the same demo project, rules, port, and startup command as the original verification below. Task 3 tests stubbed OpenFootball HTTP and checked normalization, expiry, rate limits, timeouts, malformed data, and both fallback paths. A saved-squad regression reopened and edited a squad and simulated it after loading tournament data. [World Cup tests](../tests/test_world_cup.py) · [Saved-squad regression](../tests/test_squads.py)
+
+Separate local Flask HTTP checks used the real OpenFootball feeds and verified 104 matches, 48 teams, and 1,248 players. The repeat request made no additional upstream call. Forced timeouts exercised both fallback paths. The checks also covered the group score, shootout, extra-time final, and Jordan roster. A separate demo Firestore check with mocked Firebase Auth reopened, edited, and simulated a saved squad and confirmed that its IDs, player keys, and ratings were preserved. [Provider and snapshot details](world_cup_data.md)
+
+### Original Task 5 verification
+
+The original runs used `main` at commit `1fe881cca8bb1a097cfa9cdba29bdf6e506cddd2` with a clean working tree before the Task 5 documentation changes.
 
 | Run | Exact PowerShell command | Passed | Failed | Skipped | Elapsed |
 |---|---|---:|---:|---:|---:|
@@ -222,5 +237,5 @@ The emulator used a temporary Firebase configuration with a copy of `firestore.r
 
 KickoffXI stores profiles in `users/{uid}`, username reservations in `usernames/{username_normalized}`, and saved squads in each user's `saved_squads` subcollection. The [logical database diagram](#logical-data-model-er-style-schema) shows the optional username reservation and quota coordination document. Create and duplicate transactions coordinate through that document and check the quota against the actual saved squads.
 
-On `main` at `1fe881cca8bb1a097cfa9cdba29bdf6e506cddd2`, the offline suite recorded 94 passes, 7 skips, and 0 failures. Enabling the local Firestore emulator recorded 101 passes, 0 skips, and 0 failures. The tests cover the 11+7 lineup, strength and match probabilities, retry and rollback, and concurrent saved-squad writes. The concurrency tests used real emulator writes with mocked Firebase Auth.
+On `main` at `51d33403439fd78bb8b5383886c0140e2222970f` with the Task 3 working-tree changes applied, the offline suite recorded 108 passes, 7 skips, and 0 failures. Enabling the local Firestore emulator recorded 115 passes, 0 skips, and 0 failures. The tests cover the 11+7 lineup, strength and match probabilities, retry and rollback, and concurrent saved-squad writes. The concurrency tests used real emulator writes with mocked Firebase Auth. The World Cup regression tests stubbed the external feed, and the provider was also verified separately through the local Flask application.
 

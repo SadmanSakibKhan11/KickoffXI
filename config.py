@@ -36,6 +36,9 @@ class Config:
     # Optional base URL for absolute links (e.g. password reset emails)
     APP_BASE_URL = os.getenv('APP_BASE_URL', '').rstrip('/')
 
+    # World Cup results and squads refresh interval, per web process.
+    WORLD_CUP_CACHE_TTL_SECONDS = max(1, int(os.getenv('WORLD_CUP_CACHE_TTL_SECONDS') or 3600))
+
     # Session security
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = 'Lax'

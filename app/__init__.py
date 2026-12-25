@@ -13,6 +13,7 @@ from flask import Flask, jsonify, render_template, request
 from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from app.password_reset import PasswordResetWorker
+from app.world_cup import WorldCupService
 from config import config
 
 
@@ -40,6 +41,7 @@ def create_app(config_name=None):
     app.config.from_object(config[config_name])
     CSRFProtect(app)
     app.extensions['password_reset_worker'] = PasswordResetWorker(app)
+    app.extensions['world_cup'] = WorldCupService(app.config['WORLD_CUP_CACHE_TTL_SECONDS'])
 
     @app.errorhandler(CSRFError)
     def csrf_error(_error):

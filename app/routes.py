@@ -18,7 +18,7 @@ API Routes:
     /api/match-simulator/simulate       — Run match simulation (JSON)
 """
 
-from flask import Blueprint, render_template, request, jsonify, current_app, session
+from flask import Blueprint, abort, render_template, request, jsonify, current_app, session
 import random
 import logging
 from app.session_auth import login_required
@@ -119,6 +119,34 @@ def team_detail(nationality):
         flag=flag,
         flags=COUNTRY_FLAGS,
     )
+
+
+@main_bp.route('/world-cup')
+def world_cup():
+    """Browse scores by group or knockout round and open tournament squads."""
+    tournament, source = current_app.extensions['world_cup'].get()
+    stages = sorted({m.group for m in tournament.matches if m.group})
+    stages += list(dict.fromkeys(m.round_name for m in tournament.matches if not m.group))
+    stage = request.args.get('stage', '')
+    if stage not in stages:
+        stage = ''
+    matches = [match for match in tournament.matches if not stage or match.stage == stage]
+    return render_template(
+        'world_cup.html', tournament=tournament, source=source, stages=stages, stage=stage,
+        matches=matches, team=None,
+    )
+
+
+@main_bp.route('/world-cup/squads/<code>')
+def world_cup_squad(code):
+    """Look up a tournament roster by FIFA team code."""
+    from app.world_cup import POSITIONS
+
+    tournament, source = current_app.extensions['world_cup'].get()
+    team = tournament.teams.get(code.upper())
+    if team is None:
+        abort(404)
+    return render_template('world_cup.html', team=team, source=source, positions=POSITIONS)
 
 
 @main_bp.route('/champions')

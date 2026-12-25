@@ -1,16 +1,16 @@
 # ⚽ KickoffXI — FIFA World Cup 2026 Player Database & Match Simulator
 
-A full-featured web application for browsing every player in the **FIFA World Cup 2026** tournament, building custom squads, simulating matches, and saving squad configurations.
+Browse **FIFA World Cup 2026** results and national squads, build custom squads, and simulate matches.
 
-Built with **Python / Flask**, backed by **Firebase Authentication** and **Cloud Firestore** for user accounts and saved squads, with static football tournament data served from CSV datasets.
+Built with **Python / Flask**, with **Firebase Authentication** and **Cloud Firestore** for user accounts and saved squads.
 
 ---
 
 ## ✨ Features
 
 - **🏠 Home Page** — Hero banner, randomly featured players, and tournament teams overview.
-- **🔍 Player Database** — Searchable, filterable roster across all tournament teams.
-- **🏳️ Teams Browser & Detail** — Explore full squads for every participating nation.
+- **🌍 World Cup 2026** — Browse fixtures, completed results, and all 48 national squads.
+- **🔍 Player Database & Teams** — Search the 13 CSV-backed national squads used by the simulator.
 - **⚽ Match Simulator** — Pick a formation, build starting XI + bench, and simulate matches against AI difficulty tiers.
 - **📋 Saved Squads** — Authenticated users can save, edit, duplicate, and delete custom squads.
 - **🔐 Secure Authentication** — Username or email login, Remember Me support, and secure email password resets via Firebase.
@@ -27,7 +27,8 @@ Built with **Python / Flask**, backed by **Firebase Authentication** and **Cloud
 | **Authentication** | Firebase Authentication | Off-server secure credential storage and identity management |
 | **User Data Store** | Cloud Firestore (`asia-southeast1`) | User profiles, username reservations, and saved squad subcollections |
 | **Session Security** | Firebase Session Cookies | HttpOnly, SameSite=Lax, Secure in production |
-| **Tournament Data** | Static CSVs (`data/teams/*.csv`) | Preloaded into memory via `CSVDataLoader` with stable player identity keys |
+| **World Cup 2026** | OpenFootball + bundled CSV snapshots | Server-side fetch with a TTL cache and offline results and rosters. [Source and snapshot version](docs/world_cup_data.md) |
+| **Simulator Players** | Static CSVs (`data/teams/*.csv`) | Loaded at startup with existing IDs, player keys, and ratings |
 | **Frontend** | HTML5, Tailwind utility styles, Vanilla JS | Interactive pitch view, modal pickers, and live search |
 
 ---
@@ -54,10 +55,12 @@ KickoffXI/
 │   ├── squad_store.py       # Firestore access for user-owned saved squads
 │   ├── email_sender.py      # Legacy SMTP helper
 │   ├── data_loader.py       # CSV data loader with stable player keys
+│   ├── world_cup.py         # OpenFootball results, squads, cache, and fallback
 │   ├── match_validation.py  # Squad composition validation rules
 │   └── formations.py        # Tactical formations and slot mappings
 │
-├── data/teams/              # National team CSV datasets
+├── data/teams/              # Simulator player CSVs
+├── data/world_cup_2026/     # World Cup results and squad fallback CSVs
 ├── templates/               # Jinja2 HTML templates
 ├── static/                  # CSS, JS, and image assets
 ├── scripts/
@@ -105,6 +108,7 @@ Key environment variables:
 | `APP_BASE_URL` | Optional app URL for the sign-in continuation after a Firebase password reset |
 | `AUTH_SESSION_COOKIE_NAME` | Cookie name (default: `kxi_session`) |
 | `AUTH_REMEMBER_DAYS` | Remember Me session duration in days (max 14) |
+| `WORLD_CUP_CACHE_TTL_SECONDS` | World Cup data refresh interval per web process (default 3600 seconds) |
 
 Firebase Authentication delivers password-reset emails through its Password reset template. When `APP_BASE_URL` is set, its domain must be listed in Firebase Authentication's Authorized domains.
 

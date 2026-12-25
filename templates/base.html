@@ -155,6 +155,8 @@
                         class="hover-border relative py-1.5 text-xs sm:text-sm uppercase tracking-wider font-medium {% if '/players' in request.path %}active text-navy-950 dark:text-white font-semibold{% else %}text-navy-500 hover:text-navy-950 dark:text-gray-400 dark:hover:text-white{% endif %} transition-colors">Players</a>
                     <a href="/teams"
                         class="hover-border relative py-1.5 text-xs sm:text-sm uppercase tracking-wider font-medium {% if '/teams' in request.path and '/champions' not in request.path and '/match-simulator' not in request.path %}active text-navy-950 dark:text-white font-semibold{% else %}text-navy-500 hover:text-navy-950 dark:text-gray-400 dark:hover:text-white{% endif %} transition-colors">Teams</a>
+                    <a href="{{ url_for('main.world_cup') }}"
+                        class="hover-border relative py-1.5 text-xs sm:text-sm uppercase tracking-wider font-medium {% if request.endpoint in ['main.world_cup', 'main.world_cup_squad'] %}active text-navy-950 dark:text-white font-semibold{% else %}text-navy-500 hover:text-navy-950 dark:text-gray-400 dark:hover:text-white{% endif %} transition-colors">World Cup</a>
                     <a href="/match-simulator"
                         class="hover-border relative py-1.5 text-xs sm:text-sm uppercase tracking-wider font-medium {% if '/match-simulator' in request.path %}active text-navy-950 dark:text-white font-semibold{% else %}text-navy-500 hover:text-navy-950 dark:text-gray-400 dark:hover:text-white{% endif %} transition-colors">⚽ Match</a>
                     <a href="/champions"
@@ -253,6 +255,8 @@
                 class="block px-3 py-2.5 rounded-lg text-sm uppercase tracking-wider font-semibold {% if '/players' in request.path %}bg-gold-50 text-gold-700 dark:bg-gold-500/10 dark:text-gold-400{% else %}text-navy-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-navy-900{% endif %} transition-all">Players</a>
             <a href="/teams"
                 class="block px-3 py-2.5 rounded-lg text-sm uppercase tracking-wider font-semibold {% if '/teams' in request.path and '/champions' not in request.path and '/match-simulator' not in request.path %}bg-gold-50 text-gold-700 dark:bg-gold-500/10 dark:text-gold-400{% else %}text-navy-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-navy-900{% endif %} transition-all">Teams</a>
+            <a href="{{ url_for('main.world_cup') }}"
+                class="block px-3 py-2.5 rounded-lg text-sm uppercase tracking-wider font-semibold {% if request.endpoint in ['main.world_cup', 'main.world_cup_squad'] %}bg-gold-50 text-gold-700 dark:bg-gold-500/10 dark:text-gold-400{% else %}text-navy-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-navy-900{% endif %} transition-all">World Cup</a>
             <a href="/match-simulator"
                 class="block px-3 py-2.5 rounded-lg text-sm uppercase tracking-wider font-semibold {% if '/match-simulator' in request.path %}bg-gold-50 text-gold-700 dark:bg-gold-500/10 dark:text-gold-400{% else %}text-navy-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-navy-900{% endif %} transition-all">⚽ Match</a>
             <a href="/champions"

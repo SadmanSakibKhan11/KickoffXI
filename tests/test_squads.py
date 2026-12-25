@@ -13,6 +13,7 @@ from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import pytest
+import requests
 from google.api_core.exceptions import Aborted
 from google.cloud import firestore
 
@@ -129,6 +130,44 @@ def test_squad_crud_and_player_keys(client, app, mock_firebase_auth):
     # Ensure deleted squad returns 404
     get_del = client.get(f'/api/saved-squads/{dup_id}')
     assert get_del.status_code == 404
+
+
+def test_existing_squad_opens_edits_and_simulates_after_world_cup_load(client, app, monkeypatch):
+    client.set_cookie('kxi_session', 'mock_session_cookie_default')
+    headers = client.csrf_headers()
+    starters, bench = _build_valid_433_payload(app.data_loader)
+    create = client.post('/api/saved-squads', headers=headers, json={
+        'name': 'Existing squad', 'formation': '4-3-3', 'starting_xi': starters, 'bench': bench,
+    })
+    assert create.status_code == 201
+    path = f"/api/saved-squads/{create.get_json()['id']}"
+    existing = client.get(path).get_json()
+
+    monkeypatch.setattr('app.world_cup.requests.get', MagicMock(side_effect=requests.Timeout()))
+    assert b'Offline CSV snapshot' in client.get('/world-cup').data
+    opened = client.get(path)
+    assert opened.status_code == 200
+    assert opened.get_json() == existing
+    assert len(app.data_loader.players) == 338
+
+    lineup = {
+        'formation': opened.json['formation'],
+        'starting_xi': [
+            {'player_id': player['id'], 'slot_index': int(player['slot'])}
+            for player in opened.json['starters']
+        ],
+        'bench': [{'player_id': player['id']} for player in opened.json['bench']],
+    }
+    edit = client.put(path, headers=headers, json={**lineup, 'name': 'Edited existing squad'})
+    assert edit.status_code == 200
+    edited = client.get(path).get_json()
+    assert edited['name'] == 'Edited existing squad'
+    assert edited['starters'] == existing['starters']
+    assert edited['bench'] == existing['bench']
+
+    simulation = client.post('/api/match-simulator/simulate', headers=headers, json=lineup)
+    assert simulation.status_code == 200
+    assert simulation.get_json()['result'] in ('win', 'draw', 'loss')
 
 
 def test_cross_user_structural_isolation(client, in_memory_squad_store, mock_firebase_auth):
