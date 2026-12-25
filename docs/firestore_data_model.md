@@ -150,26 +150,24 @@ This section documents the concurrency model and transactional guarantees implem
 
 3. **Atomic Document-Level Squad Writes**:
    - Each saved squad is stored as a single, self-contained document in `users/{uid}/saved_squads/{squadId}`, including its metadata and 18 player associations.
-   - In Firestore, individual document writes (`doc_ref.set()`, `doc_ref.update()`) are inherently atomic.
    - Squad updates execute directly against `doc_ref.update(...)` without redundant pre-reads. If another request concurrently deletes the squad, Firestore throws a `NotFound` exception, which is caught to return a clean `404 Not Found` response rather than reporting a false success or crashing.
+   - Squad deletes check that the document exists and delete it in one transaction. A repeated delete returns `404 Not Found`.
 
 4. **Cryptographic Ownership Enforcement**:
    - All Firestore document paths are structurally partitioned under `users/{uid}/`.
    - The `uid` is never accepted from client payloads or request URLs; it is cryptographically extracted and verified on every request from the server-side Firebase session cookie (`kxi_session`).
 
 5. **Automatic Conflict Retries**:
-   - The Google Cloud Firestore client automatically manages optimistic concurrency control and retries transaction conflicts with exponential backoff.
+   - The Google Cloud Firestore client retries conflicting transaction commits.
    - No custom retry-on-lock logic is required in application code.
 
-6. **Soft Cap on Saved Squads**:
-   - The 50-squad user quota is enforced as a **soft limit**. Before creating or duplicating a squad, the collection is counted. If the count reaches 50, a `SquadLimitReachedError` is raised and mapped to an HTTP 400 error.
-   - Because creation does not employ a global counter lock or cross-document transaction across the entire subcollection, simultaneous requests may slightly exceed the 50-squad threshold under high concurrency. This intentional trade-off avoids distributed lock contention and keeps squad creation fast.
+6. **Saved-Squad Quota**:
+   - Each create or duplicate transaction reads and writes `users/{uid}/squad_metadata/quota` to coordinate concurrent additions for that user. The transaction counts up to 50 documents in `saved_squads` before writing the new squad. At 50 or more, it raises `SquadLimitReachedError`, which the API maps to HTTP 400.
+   - The saved squad documents determine how many slots are used. Existing squads remain accessible and editable, including for users above the quota. These users can add squads once their count drops below 50.
 
 7. **Dual-Store Boundary (Firebase Auth vs. Firestore)**:
    - Firebase Authentication and Cloud Firestore are independent distributed services and do not participate in a single two-phase distributed transaction.
    - Account creation creates the Firebase Auth user first and then creates the Firestore profile documents transactionally. If profile creation fails, compensating cleanup logic is triggered.
-
-> **Note on Distributed Guarantees**: While critical state transitions (username reservation, profile creation, password reset cooldown, document updates) are guarded by Firestore ACID transactions or atomic operations, the application is not claimed to be completely race-condition-free across all distributed boundaries (e.g., simultaneous creation against the soft squad quota).
 
 ---
 

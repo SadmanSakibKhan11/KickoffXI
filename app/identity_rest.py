@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_IDENTITY_TOOLKIT_URL = "https://identitytoolkit.googleapis.com/v1"
 DEFAULT_TIMEOUT_SECONDS = 10.0
+DEFAULT_PASSWORD_RESET_CONTINUE_URL = "https://kickoffxl.onrender.com/signin"
 
 
 class IdentityApiError(Exception):
@@ -206,7 +207,9 @@ class IdentityClient:
 
         raise IdentityApiError(code=code, message=msg, status_code=resp.status_code)
 
-    def send_password_reset_email(self, email: str, continue_url: str = "https://kickoffxl.onrender.com/signin") -> Dict[str, Any]:
+    def send_password_reset_email(
+        self, email: str, continue_url: str = DEFAULT_PASSWORD_RESET_CONTINUE_URL
+    ) -> Dict[str, Any]:
         """
         Request Firebase to generate and deliver a native password reset email.
         Calls accounts:sendOobCode with requestType='PASSWORD_RESET'.

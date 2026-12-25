@@ -356,7 +356,7 @@ def test_api_validate_squad_endpoint(client, app):
     """Test POST /api/match-simulator/validate-squad returns 200 for valid squad."""
     starters, bench = _build_valid_squad(app)
 
-    res = client.post('/api/match-simulator/validate-squad', json={
+    res = client.post('/api/match-simulator/validate-squad', headers=client.csrf_headers(), json={
         'formation': '4-3-3',
         'starting_xi': starters,
         'bench': bench
@@ -374,7 +374,7 @@ def test_api_simulate_match_endpoint(client, app):
     """
     starters, bench = _build_valid_squad(app)
 
-    res = client.post('/api/match-simulator/simulate', json={
+    res = client.post('/api/match-simulator/simulate', headers=client.csrf_headers(), json={
         'difficulty': 'normal',
         'formation': '4-3-3',
         'starting_xi': starters,
@@ -409,7 +409,7 @@ def test_api_simulate_match_rejects_invalid_squad(client, app):
     starters, bench = _build_valid_squad(app)
 
     # Incomplete bench (6 players)
-    res = client.post('/api/match-simulator/simulate', json={
+    res = client.post('/api/match-simulator/simulate', headers=client.csrf_headers(), json={
         'difficulty': 'normal',
         'formation': '4-3-3',
         'starting_xi': starters,

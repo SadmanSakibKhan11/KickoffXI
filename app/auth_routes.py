@@ -21,10 +21,10 @@ from flask import (
     Blueprint, render_template, request, redirect,
     url_for, session, jsonify, current_app, make_response
 )
-from firebase_admin import auth, exceptions as fb_exceptions
+from firebase_admin import auth
 
 from app.firebase_client import get_auth_module
-from app.identity_rest import IdentityClient, IdentityApiError
+from app.identity_rest import DEFAULT_PASSWORD_RESET_CONTINUE_URL, IdentityClient, IdentityApiError
 from app.user_store import (
     get_user_store, validate_username, normalize_username,
     UsernameAlreadyTakenError
@@ -43,11 +43,11 @@ EMAIL_REGEX = re.compile(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
 MIN_PASSWORD_LENGTH = 6
 
 
-def _add_security_headers(response):
+def _add_security_headers(response, *, reset_form=False):
     """Add no-store and referrer-policy headers for sensitive pages."""
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     response.headers['Pragma'] = 'no-cache'
-    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['Referrer-Policy'] = 'strict-origin' if reset_form else 'no-referrer'
     return response
 
 
@@ -307,7 +307,7 @@ def logout():
             logger.debug(f"Failed to revoke tokens on logout: {e}")
 
     session.clear()
-    resp = make_response(redirect(url_for('main.index')))
+    resp = make_response(redirect(url_for('auth.signin')))
     return clear_auth_cookie(resp)
 
 
@@ -352,9 +352,6 @@ def forgot_password():
     if request.method == 'GET':
         return render_template('forgot_password.html')
 
-    user_store = get_user_store()
-    auth_mod = get_auth_module()
-
     email = (request.form.get('email') or '').strip().lower()
     errors = {}
 
@@ -372,54 +369,9 @@ def forgot_password():
         'Please check your inbox.'
     )
 
-    try:
-        user_record = auth_mod.get_user_by_email(email)
-    except (auth.UserNotFoundError, fb_exceptions.NotFoundError):
-        # Email does not exist: return generic confirmation without leaking presence
-        return render_template('forgot_password.html', submitted=True, success_message=generic_confirmation)
-    except Exception as e:
-        logger.error(f"[ERROR] Failed to query user for reset: {e}")
-        return render_template('forgot_password.html', submitted=True, success_message=generic_confirmation)
-
-    # Check 60-second throttle
-    allowed, remaining = user_store.check_and_update_reset_throttle(user_record.uid, cooldown_seconds=60)
-    if not allowed:
-        logger.info(f"Password reset throttled for user {user_record.uid} ({remaining}s remaining)")
-        return render_template('forgot_password.html', submitted=True, success_message=generic_confirmation)
-
-    # Trigger Firebase Native Email Delivery via Identity Toolkit REST
-    identity_client = IdentityClient()
-    try:
-        identity_client.send_password_reset_email(email)
-        logger.info(f"[OK] Firebase native password reset email requested for user {user_record.uid}")
-    except IdentityApiError as e:
-        logger.error(f"[ERROR] Firebase sendOobCode error [{e.code}]: {e.status_code}")
-        if e.code == 'EMAIL_NOT_FOUND':
-            return render_template('forgot_password.html', submitted=True, success_message=generic_confirmation)
-        if e.code in ('MISSING_API_KEY', 'API_KEY_INVALID'):
-            return render_template(
-                'forgot_password.html',
-                errors={'general': 'Authentication service configuration error. Please contact support.'},
-                email=email
-            ), 500
-        if e.code == 'TOO_MANY_ATTEMPTS':
-            return render_template(
-                'forgot_password.html',
-                errors={'general': 'Too many attempts. Please try again later.'},
-                email=email
-            ), 429
-        return render_template(
-            'forgot_password.html',
-            errors={'general': 'Unable to send password reset email at this time. Please try again later.'},
-            email=email
-        ), 500
-    except Exception as e:
-        logger.error(f"[ERROR] Unexpected failure requesting reset email: {e.__class__.__name__}")
-        return render_template(
-            'forgot_password.html',
-            errors={'general': 'Unable to send password reset email at this time. Please try again later.'},
-            email=email
-        ), 500
+    base_url = current_app.config.get('APP_BASE_URL')
+    continue_url = f"{base_url.rstrip('/')}{url_for('auth.signin')}" if base_url else DEFAULT_PASSWORD_RESET_CONTINUE_URL
+    current_app.extensions['password_reset_worker'].enqueue(email, continue_url)
 
     return render_template('forgot_password.html', submitted=True, success_message=generic_confirmation)
 
@@ -446,7 +398,7 @@ def reset_password():
             # Verify code server-side via REST (verify-only)
             identity_client.verify_password_reset_code(oob_code)
             resp = make_response(render_template('reset_password.html', oob_code=oob_code))
-            return _add_security_headers(resp)
+            return _add_security_headers(resp, reset_form=True)
         except IdentityApiError as e:
             resp = make_response(render_template('reset_password.html', link_error=e.message))
             return _add_security_headers(resp), 400
@@ -478,7 +430,7 @@ def reset_password():
             errors=errors,
             oob_code=oob_code
         ))
-        return _add_security_headers(resp), 400
+        return _add_security_headers(resp, reset_form=True), 400
 
     try:
         identity_client.confirm_password_reset(oob_code, new_password)
@@ -499,4 +451,4 @@ def reset_password():
                 errors=errors,
                 oob_code=oob_code
             ))
-            return _add_security_headers(resp), 400
+            return _add_security_headers(resp, reset_form=True), 400

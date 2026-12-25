@@ -8,6 +8,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 
     // ============================================================
     // TIMING CONFIGURATION (Feature 1 — tunable constants)
@@ -745,7 +746,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // Step 1: Validate
             const valRes = await fetch('/api/match-simulator/validate-squad', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
                 body: JSON.stringify({
                     formation: selectedFormation,
                     starting_xi: xiPayload,
@@ -765,7 +766,7 @@ document.addEventListener('DOMContentLoaded', () => {
             btnSimulate.textContent = 'Simulating...';
             const simRes = await fetch('/api/match-simulator/simulate', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
                 body: JSON.stringify({
                     difficulty: selectedDifficulty,
                     formation: selectedFormation,
@@ -1535,13 +1536,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (saveMode === 'update' && loadedSquadId) {
                 res = await fetch(`/api/saved-squads/${loadedSquadId}`, {
                     method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
                     body: JSON.stringify(body),
                 });
             } else {
                 res = await fetch('/api/saved-squads', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
                     body: JSON.stringify(body),
                 });
             }
@@ -1631,7 +1632,10 @@ document.addEventListener('DOMContentLoaded', () => {
     deleteSquadConfirm?.addEventListener('click', async () => {
         if (!pendingDeleteId) return;
         try {
-            const res = await fetch(`/api/saved-squads/${pendingDeleteId}`, { method: 'DELETE' });
+            const res = await fetch(`/api/saved-squads/${pendingDeleteId}`, {
+                method: 'DELETE',
+                headers: { 'X-CSRFToken': csrfToken },
+            });
             if (res.ok) {
                 closeDeleteModal();
                 loadSavedSquadsGallery();
@@ -1677,7 +1681,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function duplicateSquad(squadId) {
         try {
-            const res = await fetch(`/api/saved-squads/${squadId}/duplicate`, { method: 'POST' });
+            const res = await fetch(`/api/saved-squads/${squadId}/duplicate`, {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken },
+            });
             if (res.ok) {
                 loadSavedSquadsGallery();
                 showTemporaryToast('Squad duplicated!');

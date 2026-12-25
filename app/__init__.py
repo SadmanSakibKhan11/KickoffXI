@@ -9,8 +9,10 @@ initialization logic in one place.
 import os 
 
 
-from flask import Flask
+from flask import Flask, jsonify, render_template, request
+from flask_wtf.csrf import CSRFError, CSRFProtect
 
+from app.password_reset import PasswordResetWorker
 from config import config
 
 
@@ -36,6 +38,20 @@ def create_app(config_name=None):
 
     # Load configuration
     app.config.from_object(config[config_name])
+    CSRFProtect(app)
+    app.extensions['password_reset_worker'] = PasswordResetWorker(app)
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(_error):
+        message = 'This request could not be verified. Reload the page and try again.'
+        if request.endpoint == 'main.api_validate_squad':
+            return jsonify({'valid': False, 'errors': [message]}), 400
+        if request.path.startswith('/api/'):
+            return jsonify({'error': message}), 400
+        return render_template('csrf_error.html', message=message), 400, {
+            'Cache-Control': 'no-store',
+            'Referrer-Policy': 'no-referrer',
+        }
 
     # Apply ProxyFix and validate secrets when in production
     if config_name == 'production' or os.environ.get('FLASK_CONFIG') == 'production':

@@ -96,7 +96,7 @@ def test_match_simulator_validation_api(client, app):
         {'player_id': att2.id},
     ]
 
-    res = client.post('/api/match-simulator/validate-squad', json={
+    res = client.post('/api/match-simulator/validate-squad', headers=client.csrf_headers(), json={
         'formation': '4-3-3',
         'starting_xi': starters,
         'bench': bench

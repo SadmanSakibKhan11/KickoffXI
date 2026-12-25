@@ -159,6 +159,7 @@ class FirestoreUserStore(BaseUserStore):
                 if existing_uid != uid:
                     raise UsernameAlreadyTakenError(f"Username '{username}' is already taken.")
 
+            existing_user = user_ref.get(transaction=transaction).to_dict() or {}
             user_doc = {
                 'uid': uid,
                 'username': username.strip(),
@@ -166,7 +167,7 @@ class FirestoreUserStore(BaseUserStore):
                 'email': email.strip().lower(),
                 'created_at': now_iso,
                 'updated_at': now_iso,
-                'last_reset_request_at': None,
+                'last_reset_request_at': existing_user.get('last_reset_request_at'),
             }
 
             username_doc = {
@@ -247,10 +248,11 @@ class FirestoreUserStore(BaseUserStore):
 
         @firestore.transactional
         def _txn_delete(transaction):
-            u_snap = username_ref.get(transaction=transaction)
-            if u_snap.exists and (u_snap.to_dict() or {}).get('uid') == uid:
-                transaction.delete(username_ref)
+            username_snap = username_ref.get(transaction=transaction)
             user_snap = user_ref.get(transaction=transaction)
+
+            if username_snap.exists and (username_snap.to_dict() or {}).get('uid') == uid:
+                transaction.delete(username_ref)
             if user_snap.exists:
                 transaction.delete(user_ref)
 
@@ -283,7 +285,7 @@ class InMemoryUserStore(BaseUserStore):
             'email': email.strip().lower(),
             'created_at': now_iso,
             'updated_at': now_iso,
-            'last_reset_request_at': None,
+            'last_reset_request_at': self.users.get(uid, {}).get('last_reset_request_at'),
         }
         self.usernames[norm] = uid
         self.users[uid] = user_doc

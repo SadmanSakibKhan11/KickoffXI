@@ -51,6 +51,7 @@
 
             <!-- Form -->
             <form method="POST" action="{{ url_for('auth.signin') }}" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% if request.args.get('next') %}
                 <input type="hidden" name="next" value="{{ request.args.get('next') }}">
                 {% endif %}

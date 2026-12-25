@@ -6,7 +6,9 @@ so the entire test suite runs offline without Firebase credentials or .env.
 """
 
 import os
+import re
 import pytest
+from flask.testing import FlaskClient
 from unittest.mock import MagicMock, patch
 
 # Ensure test environment
@@ -17,6 +19,14 @@ os.environ['FIREBASE_WEB_API_KEY'] = 'test-mock-api-key'
 from app import create_app
 from app.user_store import InMemoryUserStore, set_user_store
 from app.squad_store import InMemorySquadStore, set_squad_store
+
+
+class KickoffTestClient(FlaskClient):
+    def csrf_headers(self):
+        response = self.get('/')
+        match = re.search(rb'<meta name="csrf-token" content="([^"]+)"', response.data)
+        assert match, 'Expected a CSRF token in the page'
+        return {'X-CSRFToken': match.group(1).decode('ascii')}
 
 
 @pytest.fixture(autouse=True)
@@ -55,10 +65,13 @@ def mock_firebase_auth():
     }
     mock_auth.generate_password_reset_link.return_value = "https://mock.firebase.app/__/auth/action?mode=resetPassword&oobCode=mock_oob_code"
 
-    with patch('app.firebase_client.get_auth_module', return_value=mock_auth):
-        with patch('app.auth_routes.get_auth_module', return_value=mock_auth):
-            with patch('app.session_auth.get_auth_module', return_value=mock_auth):
-                yield mock_auth
+    with (
+        patch('app.firebase_client.get_auth_module', return_value=mock_auth),
+        patch('app.auth_routes.get_auth_module', return_value=mock_auth),
+        patch('app.session_auth.get_auth_module', return_value=mock_auth),
+        patch('app.password_reset.get_auth_module', return_value=mock_auth),
+    ):
+        yield mock_auth
 
 
 @pytest.fixture
@@ -66,6 +79,7 @@ def app():
     app = create_app('development')
     app.config['TESTING'] = True
     app.config['SECRET_KEY'] = 'test-secret-key'
+    app.test_client_class = KickoffTestClient
     return app
 
 

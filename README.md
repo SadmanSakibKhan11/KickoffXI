@@ -52,7 +52,7 @@ KickoffXI/
 │   ├── session_auth.py      # Firebase session cookie verification & decorators
 │   ├── user_store.py        # Firestore access for users & usernames
 │   ├── squad_store.py       # Firestore access for user-owned saved squads
-│   ├── email_sender.py      # SMTP password reset email delivery
+│   ├── email_sender.py      # Legacy SMTP helper
 │   ├── data_loader.py       # CSV data loader with stable player keys
 │   ├── match_validation.py  # Squad composition validation rules
 │   └── formations.py        # Tactical formations and slot mappings
@@ -102,11 +102,13 @@ Key environment variables:
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Path to service account JSON key (or raw JSON string) |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Alternative path to service account JSON key |
 | `FIREBASE_WEB_API_KEY` | Firebase Web API Key for REST authentication |
-| `APP_BASE_URL` | Base URL for password reset links (e.g. `http://localhost:5000`) |
+| `APP_BASE_URL` | Optional app URL for the sign-in continuation after a Firebase password reset |
 | `AUTH_SESSION_COOKIE_NAME` | Cookie name (default: `kxi_session`) |
 | `AUTH_REMEMBER_DAYS` | Remember Me session duration in days (max 14) |
-| `MAIL_USERNAME` | Gmail address for password reset emails |
-| `MAIL_PASSWORD` | 16-character Google App Password |
+
+Firebase Authentication delivers password-reset emails through its Password reset template. When `APP_BASE_URL` is set, its domain must be listed in Firebase Authentication's Authorized domains.
+
+Each web process handles Firebase password-reset requests in one background thread with up to 32 waiting jobs. The form returns the same confirmation if the queue is full. Pending jobs can be lost when the web process restarts.
 
 ### 4. Running the Application
 ```bash

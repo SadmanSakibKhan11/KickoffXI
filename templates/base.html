@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="{{ config.APP_DESCRIPTION }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{% block title %}{{ config.APP_NAME }}{% endblock %}</title>
 
@@ -186,6 +187,7 @@
                                 Profile
                             </a>
                             <form method="POST" action="{{ url_for('auth.logout') }}" class="m-0">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit"
                                     class="flex items-center gap-2 px-3.5 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-accent-600 dark:hover:text-accent-400 hover:bg-gray-50 dark:hover:bg-navy-800 transition-colors w-full text-left cursor-pointer">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -264,6 +266,7 @@
                     👤 {{ current_user.username }}
                 </a>
                 <form method="POST" action="{{ url_for('auth.logout') }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit"
                         class="block w-full text-left px-3 py-2.5 rounded-lg text-sm uppercase tracking-wider font-semibold text-gray-500 hover:bg-gray-50 dark:text-gray-400 dark:hover:bg-navy-900 transition-all cursor-pointer">
                         Sign Out

@@ -18,7 +18,7 @@ Security & Structural Isolation:
 - Squads are only ever accessed under users/{uid}/saved_squads/{squadId}.
 - Attempting to access another user's squad yields a 404 (not found).
 - Squad IDs are validated against ^[A-Za-z0-9_-]{1,64}$.
-- Soft cap: maximum 50 saved squads per user.
+- Quota: new squads can only be added below 50 saved squads per user.
 - Interface pattern allowing in-memory substitution for unit tests.
 """
 
@@ -30,6 +30,7 @@ from typing import Optional, Dict, Any, List
 from app.firebase_client import get_firestore_client
 from firebase_admin import exceptions as fb_exceptions
 from google.api_core.exceptions import NotFound as GoogleAPINotFound
+from google.cloud import firestore
 
 SQUAD_ID_REGEX = re.compile(r'^[A-Za-z0-9_-]{1,64}$')
 MAX_SQUADS_PER_USER = 50
@@ -134,13 +135,13 @@ class FirestoreSquadStore(BaseSquadStore):
         squads.sort(key=lambda s: s['updated_at'] or '', reverse=True)
         return squads
 
-    def get_squad_raw(self, uid: str, squad_id: str) -> Optional[Dict[str, Any]]:
+    def get_squad_raw(self, uid: str, squad_id: str, *, transaction=None) -> Optional[Dict[str, Any]]:
         if not is_valid_squad_id(squad_id):
             return None
 
         doc_ref = self._squads_col(uid).document(squad_id)
         try:
-            snap = doc_ref.get()
+            snap = doc_ref.get(transaction=transaction)
             if not snap.exists:
                 return None
 
@@ -158,30 +159,35 @@ class FirestoreSquadStore(BaseSquadStore):
         players: List[Dict[str, Any]],
         squad_id: Optional[str] = None,
     ) -> str:
-        col_ref = self._squads_col(uid)
-
-        # Check limit
-        existing_count = len(list(col_ref.select([]).stream()))
-        if existing_count >= MAX_SQUADS_PER_USER:
-            raise SquadLimitReachedError(
-                f"Squad limit of {MAX_SQUADS_PER_USER} reached. Please delete an older squad."
-            )
-
         sid = squad_id or uuid.uuid4().hex[:12]
         if not is_valid_squad_id(sid):
             raise SquadStoreError(f"Invalid squad ID: '{sid}'")
 
+        return firestore.transactional(self._add_squad)(
+            self.db.transaction(), self._squads_col(uid), sid, name, formation, players
+        )
+
+    def _add_squad(self, transaction, col_ref, squad_id, name, formation, players) -> str:
+        # Every addition reads and writes this per-user document in the same transaction.
+        # The saved squad documents themselves remain the source of truth for the quota.
+        quota_ref = col_ref.parent.collection('squad_metadata').document('quota')
+        quota_ref.get(transaction=transaction)
+        existing = col_ref.select([]).limit(MAX_SQUADS_PER_USER).stream(transaction=transaction)
+        if len(list(existing)) >= MAX_SQUADS_PER_USER:
+            raise SquadLimitReachedError(
+                f"Squad limit of {MAX_SQUADS_PER_USER} reached. Please delete an older squad."
+            )
+
         now_iso = datetime.now(timezone.utc).isoformat()
-        squad_doc = {
+        transaction.set(col_ref.document(squad_id), {
             'name': name.strip(),
             'formation': formation.strip(),
             'created_at': now_iso,
             'updated_at': now_iso,
             'players': players
-        }
-
-        col_ref.document(sid).set(squad_doc)
-        return sid
+        })
+        transaction.set(quota_ref, {'updated_at': firestore.SERVER_TIMESTAMP})
+        return squad_id
 
     def update_squad(
         self,
@@ -212,13 +218,16 @@ class FirestoreSquadStore(BaseSquadStore):
             return False
 
         doc_ref = self._squads_col(uid).document(squad_id)
-        try:
-            snap = doc_ref.get()
-            if not snap.exists:
-                return False
 
-            doc_ref.delete()
+        @firestore.transactional
+        def _txn_delete(transaction):
+            if not doc_ref.get(transaction=transaction).exists:
+                return False
+            transaction.delete(doc_ref)
             return True
+
+        try:
+            return _txn_delete(self.db.transaction())
         except Exception:
             return False
 
@@ -228,17 +237,23 @@ class FirestoreSquadStore(BaseSquadStore):
         squad_id: str,
         new_name: Optional[str] = None
     ) -> Optional[str]:
-        raw = self.get_squad_raw(uid, squad_id)
-        if not raw:
+        if not is_valid_squad_id(squad_id):
             return None
 
-        target_name = (new_name or '').strip() or f"{raw['name']} (Copy)"
-        return self.create_squad(
-            uid=uid,
-            name=target_name,
-            formation=raw['formation'],
-            players=raw.get('players', [])
-        )
+        col_ref = self._squads_col(uid)
+        sid = uuid.uuid4().hex[:12]
+
+        @firestore.transactional
+        def _txn_duplicate(transaction):
+            raw = self.get_squad_raw(uid, squad_id, transaction=transaction)
+            if not raw:
+                return None
+            target_name = (new_name or '').strip() or f"{raw['name']} (Copy)"
+            return self._add_squad(
+                transaction, col_ref, sid, target_name, raw['formation'], raw.get('players', [])
+            )
+
+        return _txn_duplicate(self.db.transaction())
 
 
 class InMemorySquadStore(BaseSquadStore):

@@ -44,6 +44,7 @@
 
             <!-- Form -->
             <form method="POST" action="{{ url_for('auth.signup') }}" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <!-- Username -->
                 <div class="auth-field">
                     <label for="username" class="auth-label">Username</label>
